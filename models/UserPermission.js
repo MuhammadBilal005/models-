@@ -1,78 +1,56 @@
-'use strict';
+const { DataTypes, Model } = require('sequelize');
+const { sequelize } = require('./db');
 
-module.exports = (sequelize, DataTypes) => {
-  const UserPermission = sequelize.define(
-    'UserPermission',
-    {
-      id: {
-        type: DataTypes.INTEGER,
-        primaryKey: true,
-        autoIncrement: true,
-        allowNull: false,
-      },
-      user_id: {
-        type: DataTypes.INTEGER,
-        allowNull: false,
-        references: {
-          model: 'Users',
-          key: 'id',
-        },
-        onUpdate: 'CASCADE',
-        onDelete: 'CASCADE',
-      },
-      permission_id: {
-        type: DataTypes.INTEGER,
-        allowNull: false,
-        references: {
-          model: 'Permissions',
-          key: 'id',
-        },
-        onUpdate: 'CASCADE',
-        onDelete: 'CASCADE',
-      },
-      status: {
-        type: DataTypes.ENUM('active', 'inactive'),
-        allowNull: false,
-        defaultValue: 'active',
-      },
-      created_at: {
-        type: DataTypes.DATE,
-        allowNull: false,
-        defaultValue: DataTypes.NOW,
-      },
-      updated_at: {
-        type: DataTypes.DATE,
-        allowNull: false,
-        defaultValue: DataTypes.NOW,
-      },
+/**
+ * UserPermission — unified user-level permission override table.
+ *
+ * Replaces the old split `UserPermissionGrant` + `UserPermissionRevocation` tables.
+ *
+ * type = 'grant'  → this user gets this permission IN ADDITION to their role permissions
+ * type = 'revoke' → this user loses this permission EVEN IF their role has it
+ *
+ * Permission resolution order (in rbacMiddleware):
+ *   1. Collect all permissions from all the user's roles
+ *   2. Add 'grant' overrides
+ *   3. Remove 'revoke' overrides
+ */
+class UserPermission extends Model {}
+
+UserPermission.init(
+  {
+    id: {
+      type: DataTypes.UUID,
+      defaultValue: DataTypes.UUIDV4,
+      primaryKey: true,
+      allowNull: false,
     },
-    {
-      tableName: 'UserPermission',
-      freezeTableName: true,
-      timestamps: true,
-      createdAt: 'created_at',
-      updatedAt: 'updated_at',
-      indexes: [
-        {
-          name: 'UserPermission_user_id_idx',
-          fields: ['user_id'],
-        },
-        {
-          name: 'UserPermission_permission_id_idx',
-          fields: ['permission_id'],
-        },
-        {
-          name: 'UserPermission_status_idx',
-          fields: ['status'],
-        },
-        {
-          name: 'UserPermission_user_perm_unique',
-          fields: ['user_id', 'permission_id'],
-          unique: true,
-        },
-      ],
-    }
-  );
+    tenantId: {
+      type: DataTypes.UUID,
+      allowNull: true,
+    },
+    userId: {
+      type: DataTypes.UUID,
+      allowNull: false,
+    },
+    permissionId: {
+      type: DataTypes.UUID,
+      allowNull: false,
+    },
+    type: {
+      type: DataTypes.ENUM('grant', 'revoke'),
+      allowNull: false,
+    },
+    grantedBy: {
+      type: DataTypes.UUID,
+      allowNull: true,
+    },
+  },
+  {
+    sequelize,
+    modelName: 'UserPermission',
+    tableName: 'user_permissions',
+    timestamps: true,
+  }
+);
 
-  return UserPermission;
-};
+module.exports = UserPermission;
